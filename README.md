@@ -1,16 +1,24 @@
-A CRUD API for managing a to-do list, built with Node.js and Express. Tasks are stored in a SQLite database (`tasks.db`), so data survives a server restart.
+# Task API
 
-## Why SQLite
+A CRUD API for managing a to-do list, built with Node.js and Express. Tasks are stored in PostgreSQL, running in a Docker container, so data survives both app restarts and container restarts.
 
-SQLite needs no separate server or installation — the whole database is a single file. That makes it perfect for a small project like this: zero setup, and the data persists automatically between restarts.
+## Why Postgres + Docker
+
+Postgres is a real database server — the same kind that powers production backends. Docker lets it run without installing anything locally: one image, one command, identical behavior on any machine. A Docker volume keeps the data even if the containers are removed and recreated.
 
 ## How to run
-npm install
-node index.js
-The server starts on `http://localhost:3000`.
 
-Interactive API docs (Swagger UI) are available at `http://localhost:3000/docs`.
-On first run, the app automatically creates `tasks.db` and seeds it with 3 example tasks. Note: `tasks.db` is git-ignored — cloning this repo and running the command above creates a fresh database.
+cp .env.example .env
+docker compose up
+
+
+This one command starts both the API and the database. On first run, the `tasks` table is created automatically and seeded with 3 example tasks.
+
+The server runs on `http://localhost:3000`. Swagger UI: `http://localhost:3000/docs`.
+
+## Environment variables
+
+See `.env.example` for the required variable (`DATABASE_URL`). `.env` is git-ignored — never commit real secrets. Inside the Docker network, the API reaches the database at host `db`; when running the app directly (without Docker), it uses `localhost` instead.
 
 ## Endpoints
 
@@ -25,17 +33,14 @@ On first run, the app automatically creates `tasks.db` and seeds it with 3 examp
 | DELETE | /tasks/:id   | Delete a task               |
 
 ## Example request
-C:\Users\DT User>curl -i http://localhost:3000/tasks
-HTTP/1.1 200 OK
-X-Powered-By: Express
-Content-Type: application/json; charset=utf-8
-Content-Length: 90
-ETag: W/"5a-4Ot4BOKMxKw6SRW5ya0I/KMav0Q"
-Date: Tue, 21 Jul 2026 13:17:54 GMT
-Connection: keep-alive
-Keep-Alive: timeout=5
 
-[{"id":1,"title":"Buy milk","done":1},{"id":3,"title":"Finish assignment","done":1}]
+curl -i http://localhost:3000/tasks
+
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+
+[{"id":1,"title":"Buy milk","done":false},{"id":2,"title":"Walk the dog","done":false},{"id":3,"title":"Finish assignment","done":true}]
+
 
 ## Swagger UI
 
@@ -46,19 +51,23 @@ Keep-Alive: timeout=5
 ![PUT request example](put.png)
 ![DELETE request example](delete.png)
 
-## Notes
-
-Assignment 1 stored tasks in memory — they disappeared on every restart. This assignment moved storage to SQLite: the API endpoints stayed identical, only the storage layer changed. That's the proof that the database is an implementation detail — the client never notices.
-
 ## Database
 
-Explored the database directly in DB Browser for SQLite. Example query:
+Data lives in Postgres, viewed here via `psql` inside the container:
 
-```sql
-SELECT COUNT(*) FROM tasks;
-```
+id | title | done
+----+-------------------+------
+1 | Buy milk | f
+2 | Walk the dog | f
+3 | Finish assignment | t
+(3 rows)
 
-Returned `3` — the total number of tasks in the table at that point.
+
+## Project history
+
+- **Assignment 1** — tasks stored in memory; data was lost on every restart.
+- **Assignment 2** — moved storage to a SQLite file (`tasks.db`); data survived app restarts, explored with DB Browser and raw SQL (e.g. `SELECT COUNT(*) FROM tasks;` returned `3`).
+- **Assignment 3 (this one)** — moved storage to PostgreSQL running in Docker, orchestrated with `docker compose`. The API endpoints never changed across all three storage swaps — proof that storage is just an implementation detail.
 
 ![SQL query result](sql.png)
 ![SQL delete query](sql-delete.png)
