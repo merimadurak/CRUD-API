@@ -36,12 +36,21 @@ let tasks = [
   { id: 3, title: "Finish assignment", done: true }
 ];
 
-app.get('/', (req, res) => {
-  res.json({
-    name: "Task API",
-    version: "1.0",
-    endpoints: ["/tasks"]
-  });
+app.get('/tasks', async (req, res) => {
+  const result = await pool.query('SELECT * FROM tasks');
+  res.json(result.rows);
+});
+
+app.get('/tasks/:id', async (req, res) => {
+  const id = parseInt(req.params.id);
+  const result = await pool.query('SELECT * FROM tasks WHERE id = $1', [id]);
+  const task = result.rows[0];
+
+  if (!task) {
+    return res.status(404).json({ error: `Task ${id} not found` });
+  }
+
+  res.json(task);
 });
 
 app.get('/health', (req, res) => {
@@ -53,16 +62,6 @@ app.get('/tasks', (req, res) => {
   res.json(tasks);
 });
 
-app.get('/tasks/:id', (req, res) => {
-  const id = parseInt(req.params.id);
-  const task = db.prepare('SELECT * FROM tasks WHERE id = ?').get(id);
-
-  if (!task) {
-    return res.status(404).json({ error: `Task ${id} not found` });
-  }
-
-  res.json(task);
-});
 //post
 app.post('/tasks', (req, res) => {
   const { title } = req.body;
