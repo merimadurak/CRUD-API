@@ -1,25 +1,31 @@
+require('dotenv').config();
 const express = require('express');
 const app = express();
 const swaggerUi = require('swagger-ui-express');
 const openapiSpec = require('./openapi.json');
-const Database = require('better-sqlite3');
-const db = new Database('tasks.db');
-db.exec(`
-  CREATE TABLE IF NOT EXISTS tasks (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    title TEXT NOT NULL,
-    done INTEGER NOT NULL DEFAULT 0
-  )
-`);
+const { Pool } = require('pg');
+const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 
-const row = db.prepare('SELECT COUNT(*) AS count FROM tasks').get();
+async function initDb() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS tasks (
+      id SERIAL PRIMARY KEY,
+      title TEXT NOT NULL,
+      done BOOLEAN NOT NULL DEFAULT false
+    )
+  `);
 
-if (row.count === 0) {
-  const insert = db.prepare('INSERT INTO tasks (title, done) VALUES (?, ?)');
-  insert.run('Buy milk', 0);
-  insert.run('Walk the dog', 0);
-  insert.run('Finish assignment', 1);
+  const result = await pool.query('SELECT COUNT(*) FROM tasks');
+  const count = parseInt(result.rows[0].count);
+
+  if (count === 0) {
+    await pool.query('INSERT INTO tasks (title, done) VALUES ($1, $2)', ['Buy milk', false]);
+    await pool.query('INSERT INTO tasks (title, done) VALUES ($1, $2)', ['Walk the dog', false]);
+    await pool.query('INSERT INTO tasks (title, done) VALUES ($1, $2)', ['Finish assignment', true]);
+  }
 }
+
+initDb();
 app.use(express.json());
 app.use('/docs', swaggerUi.serve, swaggerUi.setup(openapiSpec));
 const PORT = 3000;
