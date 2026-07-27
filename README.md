@@ -1,6 +1,8 @@
-# Task API
+A CRUD API for managing a to-do list, built with Node.js and Express. Tasks are stored in a SQLite database (`tasks.db`), so data survives a server restart.
 
-A simple CRUD API for managing a to-do list, built with Node.js and Express. Tasks are stored in memory (no database) — data resets when the server restarts.
+## Why SQLite
+
+SQLite needs no separate server or installation — the whole database is a single file. That makes it perfect for a small project like this: zero setup, and the data persists automatically between restarts.
 
 ## How to run
 npm install
@@ -8,6 +10,7 @@ node index.js
 The server starts on `http://localhost:3000`.
 
 Interactive API docs (Swagger UI) are available at `http://localhost:3000/docs`.
+On first run, the app automatically creates `tasks.db` and seeds it with 3 example tasks. Note: `tasks.db` is git-ignored — cloning this repo and running the command above creates a fresh database.
 
 ## Endpoints
 
@@ -32,7 +35,7 @@ Date: Tue, 21 Jul 2026 13:17:54 GMT
 Connection: keep-alive
 Keep-Alive: timeout=5
 
-[{"id":1,"title":"Buy milk","done":true},{"id":3,"title":"Finish assignment","done":true}]
+[{"id":1,"title":"Buy milk","done":1},{"id":3,"title":"Finish assignment","done":1}]
 
 ## Swagger UI
 
@@ -45,4 +48,18 @@ Keep-Alive: timeout=5
 
 ## Notes
 
-Data is stored only in memory — restarting the server resets tasks back to the 3 default examples. Persistent storage (a database) is covered in Week 3.
+Assignment 1 stored tasks in memory — they disappeared on every restart. This assignment moved storage to SQLite: the API endpoints stayed identical, only the storage layer changed. That's the proof that the database is an implementation detail — the client never notices.
+
+## Database
+
+Explored the database directly in DB Browser for SQLite. Example query:
+
+```sql
+SELECT COUNT(*) FROM tasks;
+```
+
+Returned `3` — the total number of tasks in the table at that point.
+
+![SQL query result](sql.png)
+![SQL delete query](sql-delete.png)
+![SQL after delete query result](after-delete.png)
