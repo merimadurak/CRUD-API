@@ -11,7 +11,12 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "better-sqlite3": "^13.0.1",
     "express": "^5.2.1",
     "swagger-ui-express": "^5.0.1"
+  },
+  "allowScripts": {
+    "@scarf/scarf@1.4.0": true,
+    "better-sqlite3@13.0.1": true
   }
 }
