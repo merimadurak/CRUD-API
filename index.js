@@ -29,15 +29,7 @@ async function initDb() {
 }
 
 initDb();
-app.use(express.json());
-app.use('/docs', swaggerUi.serve, swaggerUi.setup(openapiSpec));
-const PORT = 3000;
-
-app.get('/public/info', (req, res) => {
-  res.json({ message: "Welcome stranger! This info is public." });
-});
-
-app.get('/protected/profile', async (req, res) => {
+async function requireAuth(req, res, next) {
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith('Bearer ') || authHeader.split(' ')[1] === '') {
@@ -52,11 +44,27 @@ app.get('/protected/profile', async (req, res) => {
     return res.status(401).json({ error: "Invalid or expired token" });
   }
 
+  req.user = data.user;
+  next();
+}
+app.use(express.json());
+app.use('/docs', swaggerUi.serve, swaggerUi.setup(openapiSpec));
+const PORT = 3000;
+
+app.get('/public/info', (req, res) => {
+  res.json({ message: "Welcome stranger! This info is public." });
+});
+
+app.get('/protected/profile', requireAuth, (req, res) => {
   res.json({
-    id: data.user.id,
-    email: data.user.email,
-    created_at: data.user.created_at
+    id: req.user.id,
+    email: req.user.email,
+    created_at: req.user.created_at
   });
+});
+
+app.get('/protected/dashboard', requireAuth, (req, res) => {
+  res.json({ message: `Welcome to your dashboard, ${req.user.email}` });
 });
 
 app.get('/tasks/:id', async (req, res) => {
@@ -131,7 +139,15 @@ app.post('/tasks', async (req, res) => {
 
   res.status(201).json(result.rows[0]);
 });
+app.post('/auth/logout', requireAuth, async (req, res) => {
+  const { error } = await supabase.auth.signOut();
 
+  if (error) {
+    return res.status(400).json({ error: error.message });
+  }
+
+  res.status(204).send();
+});
 app.put('/tasks/:id', async (req, res) => {
   const id = parseInt(req.params.id);
   const existingResult = await pool.query('SELECT * FROM tasks WHERE id = $1', [id]);
