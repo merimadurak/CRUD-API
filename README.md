@@ -62,12 +62,48 @@ id | title | done
 3 | Finish assignment | t
 (3 rows)
 
+## Authentication
+
+This API uses Supabase Auth for user authentication. Users sign up and log in through the API, which forwards credentials to Supabase — passwords are never stored or hashed by this server.
+
+### Auth endpoints
+
+| Method | Path                  | Description                | Auth required |
+|--------|-----------------------|-----------------------------|----------------|
+| POST   | /auth/signup           | Register a new user         | no              |
+| POST   | /auth/login             | Log in, returns a JWT       | no              |
+| POST   | /auth/logout             | End the session               | yes (Bearer token) |
+| GET    | /public/info             | Public, open data              | no              |
+| GET    | /protected/profile        | Private profile data           | yes (Bearer token) |
+| GET    | /protected/dashboard      | Private dashboard data          | yes (Bearer token) |
+
+### How it works
+
+1. Sign up or log in — Supabase returns an `access_token` (JWT).
+2. Send that token on protected routes as `Authorization: Bearer <token>`.
+3. The server verifies the token with Supabase (`supabase.auth.getUser`) before allowing access — an invalid or expired token gets `401`.
+
+### Setup
+
+In addition to `DATABASE_URL`, set these in your `.env` (see `.env.example`):
+SUPABASE_URL=your_supabase_project_url
+SUPABASE_KEY=your_supabase_anon_key
+Get these from your Supabase project: Settings → API. Use the **anon** key only — never the `service_role` key.
+
+### Swagger authorization
+
+`/docs` shows a lock icon on protected routes. Click **Authorize**, paste your access token (no "Bearer" prefix needed), and use "Try it out" directly from the browser.
+![Swagger](swagger-list.png)
+![Swagger authorized profile request](swagger-auth.png)
+
+## Project history
 
 ## Project history
 
 - **Assignment 1** — tasks stored in memory; data was lost on every restart.
 - **Assignment 2** — moved storage to a SQLite file (`tasks.db`); data survived app restarts, explored with DB Browser and raw SQL (e.g. `SELECT COUNT(*) FROM tasks;` returned `3`).
-- **Assignment 3 (this one)** — moved storage to PostgreSQL running in Docker, orchestrated with `docker compose`. The API endpoints never changed across all three storage swaps — proof that storage is just an implementation detail.
+- **Assignment 3** — moved storage to PostgreSQL running in Docker, orchestrated with `docker compose`. The API endpoints never changed across all three storage swaps — proof that storage is just an implementation detail.
+- **Assignment 4 (this one)** — added authentication with Supabase Auth: signup, login, logout, and a reusable middleware guarding two protected routes. Passwords are never handled directly by this server — Supabase stores accounts and signs the JWTs; this server only verifies them.
 
 ![SQL query result](sql.png)
 ![SQL delete query](sql-delete.png)
