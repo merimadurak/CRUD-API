@@ -44,12 +44,12 @@ Content-Type: application/json; charset=utf-8
 
 ## Swagger UI
 
-![Swagger UI overview](image/Swagger.png)
-![GET request example](image/Get.png)
-![POST request example](image/post.png)
-![GET by ID request example](image/get-id.png)
-![PUT request example](image/put.png)
-![DELETE request example](image/delete.png)
+![Swagger UI overview](images/Swagger.png)
+![GET request example](images/Get.png)
+![POST request example](images/post.png)
+![GET by ID request example](images/get-id.png)
+![PUT request example](images/put.png)
+![DELETE request example](images/delete.png)
 
 
 ## Database
@@ -94,8 +94,8 @@ Get these from your Supabase project: Settings → API. Use the **anon** key onl
 ### Swagger authorization
 
 `/docs` shows a lock icon on protected routes. Click **Authorize**, paste your access token (no "Bearer" prefix needed), and use "Try it out" directly from the browser.
-![Swagger](image/swagger-list.png)
-![Swagger authorized profile request](image/swagger-auth.png)
+![Swagger](images/swagger-list.png)
+![Swagger authorized profile request](images/swagger-auth.png)
 
 ## Project history
 
@@ -105,6 +105,6 @@ Get these from your Supabase project: Settings → API. Use the **anon** key onl
 - **Assignment 4 (this one)** — added authentication with Supabase Auth: signup, login, logout, and a reusable middleware guarding two protected routes. Passwords are never handled directly by this server — Supabase stores accounts and signs the JWTs; this server only verifies them.
 
 
-![SQL query result](image/sql.png)
-![SQL delete query](image/sql-delete.png)
-![SQL after delete query result](image/after-delete.png)
+![SQL query result](images/sql.png)
+![SQL delete query](images/sql-delete.png)
+![SQL after delete query result](images/after-delete.png)
