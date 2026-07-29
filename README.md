@@ -44,12 +44,13 @@ Content-Type: application/json; charset=utf-8
 
 ## Swagger UI
 
-![Swagger UI overview](Swagger.png)
-![GET request example](Get.png)
-![POST request example](post.png)
-![GET by ID request example](get-id.png)
-![PUT request example](put.png)
-![DELETE request example](delete.png)
+![Swagger UI overview](image/Swagger.png)
+![GET request example](image/Get.png)
+![POST request example](image/post.png)
+![GET by ID request example](image/get-id.png)
+![PUT request example](image/put.png)
+![DELETE request example](image/delete.png)
+
 
 ## Database
 
@@ -93,10 +94,8 @@ Get these from your Supabase project: Settings → API. Use the **anon** key onl
 ### Swagger authorization
 
 `/docs` shows a lock icon on protected routes. Click **Authorize**, paste your access token (no "Bearer" prefix needed), and use "Try it out" directly from the browser.
-![Swagger](swagger-list.png)
-![Swagger authorized profile request](swagger-auth.png)
-
-## Project history
+![Swagger](image/swagger-list.png)
+![Swagger authorized profile request](image/swagger-auth.png)
 
 ## Project history
 
@@ -105,6 +104,7 @@ Get these from your Supabase project: Settings → API. Use the **anon** key onl
 - **Assignment 3** — moved storage to PostgreSQL running in Docker, orchestrated with `docker compose`. The API endpoints never changed across all three storage swaps — proof that storage is just an implementation detail.
 - **Assignment 4 (this one)** — added authentication with Supabase Auth: signup, login, logout, and a reusable middleware guarding two protected routes. Passwords are never handled directly by this server — Supabase stores accounts and signs the JWTs; this server only verifies them.
 
-![SQL query result](sql.png)
-![SQL delete query](sql-delete.png)
-![SQL after delete query result](after-delete.png)
+
+![SQL query result](image/sql.png)
+![SQL delete query](image/sql-delete.png)
+![SQL after delete query result](image/after-delete.png)
