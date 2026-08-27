@@ -14,6 +14,8 @@ const TriageInput = z.object({
 const client = new OpenAI({
   baseURL: process.env.LLM_BASE_URL,
   apiKey: process.env.LLM_API_KEY,
+  timeout: 30000,
+  maxRetries: 0,  
 });
 
 const systemPrompt = fs.readFileSync(
@@ -23,6 +25,7 @@ const systemPrompt = fs.readFileSync(
 
 const quarantineDir = path.join(__dirname, "../../logs");
 const quarantineFile = path.join(quarantineDir, "quarantine.jsonl");
+const costLogFile = path.join(quarantineDir, "cost.jsonl");
 if (!fs.existsSync(quarantineDir)) fs.mkdirSync(quarantineDir, { recursive: true });
 
 function tryParse(rawText) {
@@ -34,26 +37,54 @@ function tryParse(rawText) {
   }
 }
 
-async function callModel(userText, repairContext = null) {
-  const messages = [{ role: "system", content: systemPrompt }];
-  if (repairContext) {
-    messages.push({ role: "user", content: userText });
-    messages.push({ role: "assistant", content: repairContext.badOutput });
-    messages.push({
-      role: "user",
-      content: `Your previous answer was rejected for this reason: ${repairContext.error}. Return only corrected JSON matching the schema.`,
-    });
-  } else {
-    messages.push({ role: "user", content: userText });
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isRetryable(err) {
+  if (err.status === 429) return true;
+  if (err.status >= 500) return true;
+  if (err.name === "APIConnectionTimeoutError" || err.code === "ETIMEDOUT") return true;
+  return false;
+}
+
+async function callModelWithRetry(messages, maxAttempts = 3) {
+  let attempt = 0;
+  while (true) {
+    attempt++;
+    const start = Date.now();
+    try {
+      const completion = await client.chat.completions.create({
+        model: process.env.LLM_MODEL,
+        temperature: 0.2,
+        messages,
+      });
+      const durationMs = Date.now() - start;
+
+      logCost({
+        timestamp: new Date().toISOString(),
+        promptVersion: "triage-v1",
+        model: process.env.LLM_MODEL,
+        inputTokens: completion.usage?.prompt_tokens ?? null,
+        outputTokens: completion.usage?.completion_tokens ?? null,
+        durationMs,
+        attempt,
+      });
+
+      return completion.choices[0].message.content;
+    } catch (err) {
+      if (attempt >= maxAttempts || !isRetryable(err)) {
+        throw err;
+      }
+      const backoff = Math.pow(2, attempt - 1) * 1000 + Math.random() * 300;
+      const retryAfter = err.headers?.["retry-after"];
+      await sleep(retryAfter ? Number(retryAfter) * 1000 : backoff);
+    }
   }
+}
 
-  const completion = await client.chat.completions.create({
-    model: process.env.LLM_MODEL,
-    temperature: 0.2,
-    messages,
-  });
-
-  return completion.choices[0].message.content;
+function logCost(entry) {
+  fs.appendFileSync(costLogFile, JSON.stringify(entry) + "\n");
 }
 
 function logQuarantine(entry) {
@@ -65,6 +96,10 @@ router.post("/triage", async (req, res) => {
   if (!parsed.success) {
     const field = parsed.error.issues[0].path.join(".") || "text";
     return res.status(400).json({ error: `Invalid field: ${field}` });
+  }
+
+  if (process.env.LLM_ENABLED === "false") {
+    return res.status(503).json({ error: "AI triage is temporarily disabled" });
   }
 
   if (process.env.LLM_STUB === "1") {
@@ -79,26 +114,50 @@ router.post("/triage", async (req, res) => {
 
   const userText = parsed.data.text;
 
-  const rawText1 = await callModel(userText);
-  const parseResult1 = tryParse(rawText1);
+  let rawText1;
+  try {
+    rawText1 = await callModelWithRetry([
+      { role: "system", content: systemPrompt },
+      { role: "user", content: userText },
+    ]);
+  } catch (err) {
+    if (err.name === "APIConnectionTimeoutError") {
+      return res.status(504).json({ error: "Model call timed out" });
+    }
+    return res.status(502).json({ error: "Model call failed" });
+  }
 
+  const parseResult1 = tryParse(rawText1);
+  let firstError;
   if (parseResult1.ok) {
     const validation1 = TriageOutput.safeParse(parseResult1.data);
     if (validation1.success) {
       return res.status(200).json(validation1.data);
     }
-
-    var firstError = validation1.error.issues.map(i => i.message).join("; ");
+    firstError = validation1.error.issues.map((i) => i.message).join("; ");
   } else {
-    var firstError = parseResult1.error;
+    firstError = parseResult1.error;
   }
 
-  const rawText2 = await callModel(userText, {
-    badOutput: rawText1,
-    error: firstError,
-  });
-  const parseResult2 = tryParse(rawText2);
+  let rawText2;
+  try {
+    rawText2 = await callModelWithRetry([
+      { role: "system", content: systemPrompt },
+      { role: "user", content: userText },
+      { role: "assistant", content: rawText1 },
+      {
+        role: "user",
+        content: `Your previous answer was rejected for this reason: ${firstError}. Return only corrected JSON matching the schema.`,
+      },
+    ]);
+  } catch (err) {
+    if (err.name === "APIConnectionTimeoutError") {
+      return res.status(504).json({ error: "Model call timed out" });
+    }
+    return res.status(502).json({ error: "Model call failed" });
+  }
 
+  const parseResult2 = tryParse(rawText2);
   if (parseResult2.ok) {
     const validation2 = TriageOutput.safeParse(parseResult2.data);
     if (validation2.success) {
@@ -109,7 +168,7 @@ router.post("/triage", async (req, res) => {
       input: userText,
       promptVersion: "triage-v1",
       rawOutput: rawText2,
-      error: validation2.error.issues.map(i => i.message).join("; "),
+      error: validation2.error.issues.map((i) => i.message).join("; "),
     });
     return res.status(422).json({ error: "Model output failed validation after repair attempt" });
   }
