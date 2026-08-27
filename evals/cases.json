@@ -1,0 +1,10 @@
+[
+  { "input": "I was charged twice for my subscription", "expected_category": "billing" },
+  { "input": "The app crashes every time I open settings", "expected_category": "bug" },
+  { "input": "Can you add a way to export my data as CSV?", "expected_category": "feature" },
+  { "input": "I want to talk to sales about enterprise pricing", "expected_category": "other" },
+  { "input": "hey", "expected_category": "other" },
+  { "input": "My invoice shows the wrong amount and also the button is broken", "expected_category": "billing" },
+  { "input": "asdf 12345 !!! nothing here makes sense at all honestly", "expected_category": "other" },
+  { "input": "Not sure if this is a bug or just how it's supposed to work, but the total looks weird after checkout", "expected_category": "bug" }
+]

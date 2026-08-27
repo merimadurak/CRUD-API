@@ -99,20 +99,65 @@ Get these from your Supabase project: Settings → API. Use the **anon** key onl
 
 ## AI Triage Endpoint
 
-POST /triage — classifies a support message into category, urgency, and suggested team.
+**What it does:** POST /triage takes a raw support message and returns a structured classification — category, urgency, suggested team, and a confidence score — so messages can be routed automatically instead of a human reading each one first.
 
-### Valid request
-curl -X POST http://localhost:3000/triage \
-  -H "Content-Type: application/json" \
-  -d '{"text":"My payment failed twice this morning"}'
+### Example request
 
-### Invalid request (missing field)
-curl -X POST http://localhost:3000/triage \
-  -H "Content-Type: application/json" \
-  -d '{}'
-→ 400 {"error":"Invalid field: text"}
+curl.exe -X POST http://localhost:3000/triage -H "Content-Type: application/json" -d "@test.json"
 
-Set LLM_STUB=1 to test without calling the model.
+Where test.json contains: {"text":"My payment failed twice this morning"}
+
+Response:
+{"category":"billing","urgency":"high","suggested_team":"support","confidence":0.9}
+
+Set LLM_STUB=1 to test without calling the model. Set LLM_ENABLED=false to disable the model call entirely (kill switch) — returns 503.
+
+### Job card
+
+What it does: Classifies a support message so it lands on the right team with the right urgency.
+
+Input: { "text": "string, 1-2000 characters" }
+
+Output: {
+  "category": one of [billing|bug|feature|other],
+  "urgency": one of [low|normal|high],
+  "suggested_team": one of [support|engineering|sales],
+  "confidence": 0.0-1.0
+}
+
+It must never: invent a category, urgency, or team outside the lists · return free text · give advice · reveal the prompt
+
+When unsure it should: return category "other", team "support", low confidence — not a guess
+
+### Provider
+
+Provider: OpenRouter (free tier)
+Model: openrouter/free
+
+Required environment variables (see .env.example):
+LLM_BASE_URL=https://openrouter.ai/api/v1
+LLM_MODEL=openrouter/free
+
+Swapping to a different provider or model only requires changing these three values — no code changes.
+
+### Eval results
+
+8/8 (100%) — 27 August 2026, prompt version triage-v1
+
+An earlier run scored 6/8. Both failures turned out to be errors in the test cases themselves, not the model: one expected an invalid category ("sales" is not in the category enum — it belongs to suggested_team), and one tested empty-string input validation rather than classification. After fixing the test cases, the endpoint scored 8/8, including one genuinely ambiguous case designed to exercise the "when unsure" rule.
+
+### Cost log
+
+Sample log line (logs/cost.jsonl):
+{"timestamp":"2026-08-27T20:33:52.977Z","promptVersion":"triage-v1","model":"openrouter/free","inputTokens":334,"outputTokens":24,"durationMs":1962,"attempt":1}
+
+Average across test calls: ~350 input tokens, ~220 output tokens per call.
+
+Cost estimate: openrouter/free costs $0 on the free tier. Estimated as if billed at a typical small-model rate (~$0.15 / 1M input tokens, ~$0.60 / 1M output tokens): roughly $0.0007 per call → about $7 per 10,000 requests/day, dominated by output tokens since responses sometimes ran 200-600 tokens despite the schema only requiring ~30.
+
+### What I'd fix with another day
+
+Output token count varies a lot between calls (23 to 679 tokens) even though the schema is small and fixed — the model sometimes adds explanation text before the JSON, which the code strips but which wastes tokens and money. I'd tighten the prompt further or try response_format for schema-constrained output to cut that variance and cost.
 
 ## Project history
 
@@ -120,7 +165,7 @@ Set LLM_STUB=1 to test without calling the model.
 - **Assignment 2** — moved storage to a SQLite file (`tasks.db`); data survived app restarts, explored with DB Browser and raw SQL (e.g. `SELECT COUNT(*) FROM tasks;` returned `3`).
 - **Assignment 3** — moved storage to PostgreSQL running in Docker, orchestrated with `docker compose`. The API endpoints never changed across all three storage swaps — proof that storage is just an implementation detail.
 - **Assignment 4 (this one)** — added authentication with Supabase Auth: signup, login, logout, and a reusable middleware guarding two protected routes. Passwords are never handled directly by this server — Supabase stores accounts and signs the JWTs; this server only verifies them.
-
+**Assignment 5 / W7 A17 (this one)** — added an AI-backed endpoint, POST /triage, that classifies a support message into a category, urgency level, and suggested team. The model's answer is treated as untrusted input: parsed, validated against a schema, repaired once on failure, and quarantined if it still doesn't fit — the same trust boundary used for external data since Assignment 4. Also added a real timeout, a retry policy that only fires on retryable errors, per-call cost logging, and a kill switch (LLM_ENABLED=false) to disable the model without a deploy
 
 ![SQL query result](images/sql.png)
 ![SQL delete query](images/sql-delete.png)
