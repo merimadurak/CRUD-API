@@ -97,6 +97,23 @@ Get these from your Supabase project: Settings → API. Use the **anon** key onl
 ![Swagger](images/swagger-list.png)
 ![Swagger authorized profile request](images/swagger-auth.png)
 
+## AI Triage Endpoint
+
+POST /triage — classifies a support message into category, urgency, and suggested team.
+
+### Valid request
+curl -X POST http://localhost:3000/triage \
+  -H "Content-Type: application/json" \
+  -d '{"text":"My payment failed twice this morning"}'
+
+### Invalid request (missing field)
+curl -X POST http://localhost:3000/triage \
+  -H "Content-Type: application/json" \
+  -d '{}'
+→ 400 {"error":"Invalid field: text"}
+
+Set LLM_STUB=1 to test without calling the model.
+
 ## Project history
 
 - **Assignment 1** — tasks stored in memory; data was lost on every restart.

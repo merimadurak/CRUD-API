@@ -48,6 +48,7 @@ async function requireAuth(req, res, next) {
   next();
 }
 app.use(express.json());
+app.use(require('./src/routes/triage.js'));
 app.use('/docs', swaggerUi.serve, swaggerUi.setup(openapiSpec));
 const PORT = 3000;
 
